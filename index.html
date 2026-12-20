@@ -138,9 +138,24 @@ input[type=password]{font:600 20px Cairo,sans-serif;min-height:48px;border:2px s
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .ord{display:grid;gap:8px}
 .or{background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
-.or.x{opacity:.5;text-decoration:line-through}
+.or.cx{opacity:.5;text-decoration:line-through}
 .or small{color:var(--soft)}
-.or select{min-height:40px;width:auto}
+.ring small{font-size:13px;opacity:.9;margin-top:4px}
+.ord{display:grid;gap:10px}
+.or{grid-template-columns:1fr;gap:8px;padding:12px 14px;box-shadow:3px 3px 0 var(--line)}
+.or .who{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.or .who b{font-size:18px}
+.or .what{font-weight:600}
+.or .money{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.or .amt{font:400 24px/1 Lalezar,Cairo,sans-serif}
+.or .pay{border:2px solid var(--line);border-radius:99px;padding:2px 10px;font-size:13px;font-weight:700;background:#fff7dc}
+.or .acts{display:flex;gap:8px}
+.or .paid{flex:1;min-height:46px;border:3px solid var(--line);border-radius:12px;background:#1f9d55;color:#fff;font:700 16px Cairo,sans-serif;cursor:pointer}
+.or .cancel{min-height:46px;border:2px solid var(--line);border-radius:12px;background:#fff;font:600 14px Cairo,sans-serif;padding:0 12px;cursor:pointer}
+.or.done{background:#e3f6ea}
+.or .ok{flex:1;display:flex;align-items:center;gap:6px;color:#14743d;font-weight:800}
+.or .undo{background:none;border:0;color:var(--soft);text-decoration:underline;font:600 13px Cairo,sans-serif;cursor:pointer}
+.or.cx .acts{display:none}
 .danger{background:var(--card);border-color:var(--red);color:var(--red)}
 </style>
 </head>
@@ -169,11 +184,11 @@ input[type=password]{font:600 20px Cairo,sans-serif;min-height:48px;border:2px s
   </form>
   <div id="dash" hidden>
     <div class="hero">
-      <div class="ring"><b id="money">٠</b><span>درهم</span><span>إجمالي اللي دخل النهارده</span></div>
+      <div class="ring"><b id="money">٠</b><span>درهم</span><span>اللي استلمته النهارده</span><small id="wait"></small></div>
       <div class="stats">
-        <div class="stat"><b id="cnt">٠</b><span>طلب النهارده</span></div>
-        <div class="stat"><b id="cash">٠</b><span>درهم كاش</span></div>
-        <div class="stat"><b id="bank">٠</b><span>درهم تحويل</span></div>
+        <div class="stat"><b id="cnt">٠</b><span>أوردر النهارده</span></div>
+        <div class="stat"><b id="cash">٠</b><span>كاش</span></div>
+        <div class="stat"><b id="bank">٠</b><span>تحويل بنكي</span></div>
       </div>
     </div>
     <h3 style="font:800 20px Cairo,sans-serif;margin:0 0 6px">الوجبات</h3>
@@ -191,7 +206,8 @@ input[type=password]{font:600 20px Cairo,sans-serif;min-height:48px;border:2px s
       <button id="addBtn">أضف الوجبة</button>
     </div>
     <div class="box">
-      <h3>طلبات النهارده</h3>
+      <h3>الأوردرات</h3>
+      <p style="margin:0 0 10px;color:var(--soft)">لما العميل يدفع دوس على الزرار الأخضر، ساعتها بس الفلوس بتتحسب فوق.</p>
       <div class="ord" id="ord"></div>
     </div>
     <div class="box">
@@ -318,11 +334,11 @@ function order(){
 let ref='';
 const newRef=()=>String(Date.now()).slice(-5);
 function message(o){
-  const L=[`🧾 طلب جديد رقم ${ref}`,`الاسم: ${o.name}`,`الوجبة: ${cur.name}${o.sizeLabel?` (${o.sizeLabel})`:''} × ${qty}`];
+  const L=[`الاسم: ${o.name}`,`الوجبة: ${cur.name}${o.sizeLabel?` (${o.sizeLabel})`:''} × ${qty}`];
   if(o.veg)L.push(`الخضار: ${o.veg}`);
   if(cur.fixed)L.push(`مع: ${cur.desc.replace(/\s*\+?\s*خضار\s*/,' ').replace(/\s+\+\s+\+/,' +').trim()}`);
   L.push(`الحساب: ${o.total} درهم`,
-    o.pay==='bank'?'الدفع: تحويل بنكي ✅ تم التحويل، وهبعت صورة التحويل دلوقتي':'الدفع: كاش وقت الاستلام','الاستلام: من المطبخ');
+    o.pay==='bank'?'الدفع: تحويل بنكي، تم التحويل وهبعت صورة التحويل دلوقتي':'الدفع: كاش وقت الاستلام','الاستلام: من المطبخ');
   if(o.notes)L.push(`ملاحظات: ${o.notes}`);
   return L.join('\n');
 }
@@ -356,13 +372,18 @@ $('send').addEventListener('click',e=>{
   const o=order();
   const miss=!o.name?'اكتب اسمك الأول':hasVeg(cur)&&!o.veg?'اختار نوع الخضار الأول':qty>cur.left?'العدد ده مش متاح':'';
   if(miss){e.preventDefault();$('err').textContent=miss;return;}
-  const payload={ref,id:cur.id,size:o.size,veg:o.veg,qty,name:o.name,notes:o.notes,pay:o.pay};
-  const no=ref;
-  cur.left-=qty;
-  rpc('placeOrder',payload).then(r=>{if(!r.ok)toast('تنبيه: '+r.error+'. هنكلمك على الواتساب.');load();}).catch(()=>load());
-  $('dlg').close();$('notes').value='';ref='';
-  render(data);
-  toast(`طلبك رقم ${no} جاهز. كمّل في واتساب ودوس إرسال${o.pay==='bank'?'، وابعت صورة التحويل':''}.`);
+  // نسجّل الطلب الأول وبعدين نفتح الواتساب، عشان الصفحة بتتقفل لما الواتساب يفتح
+  e.preventDefault();
+  const a=$('send');if(a.dataset.busy)return;
+  a.dataset.busy='1';const label=a.textContent;a.textContent='لحظة، بنسجّل طلبك...';
+  const link=a.href,m=cur;
+  const payload={ref,id:m.id,size:o.size,veg:o.veg,qty,name:o.name,notes:o.notes,pay:o.pay};
+  const go=()=>{a.dataset.busy='';a.textContent=label;$('dlg').close();$('notes').value='';ref='';if(gas)window.open(link,'_top');else location.href=link;};
+  const timer=new Promise(ok=>setTimeout(()=>ok('slow'),8000));
+  Promise.race([rpc('placeOrder',payload),timer]).then(r=>{
+    if(r&&r.ok===false){a.dataset.busy='';a.textContent=label;$('err').textContent=r.error;load();return;}
+    go();
+  }).catch(()=>go());
 });
 
 // ───── لوحة التحكم ─────
@@ -382,7 +403,7 @@ function login(p){
 }
 function renderAdmin(d){
   adm=d;$('aerr').textContent='';
-  $('money').textContent=ar(d.money);$('cnt').textContent=ar(d.count);$('cash').textContent=ar(d.cash);$('bank').textContent=ar(d.bank);
+  $('money').textContent=ar(d.money);$('wait').textContent=d.waiting?`ولسه مستني ${ar(d.waiting)} درهم`:'';$('cnt').textContent=ar(d.count);$('cash').textContent=ar(d.cash);$('bank').textContent=ar(d.bank);
   const max=Math.max(1,...d.items.map(i=>i.money));
   $('alist').innerHTML=d.items.map(m=>`<div class="am${m.on?'':' off'}" data-id="${esc(m.id)}">
     <input type="checkbox" aria-label="متاح النهارده: ${esc(m.name)}"${m.on?' checked':''}${m.fixed?' title="ثابت"':''}>
@@ -390,8 +411,14 @@ function renderAdmin(d){
     <div class="st"><span>اتطلب: <b>${ar(m.qty)}</b></span><span>فاضل: <b>${ar(m.left)}</b></span><span>دخل: <b>${ar(m.money)} درهم</b></span></div>
     <label>العدد الكلي<input type="number" min="0" max="9999" inputmode="numeric" value="${m.total}"></label>
     <div class="mb"><i style="width:${m.money/max*100}%"></i></div></div>`).join('');
-  $('ord').innerHTML=d.orders.length?d.orders.map(o=>`<div class="or${o.status==='ملغي'?' x':''}"><div><b>#${esc(o.no)}</b> ${esc(o.name)} · <small>${esc(o.time)}</small><br>${esc(o.meal)}${o.size?' ('+esc(o.size)+')':''}${o.veg?' + '+esc(o.veg):''} × ${ar(o.qty)}<br><small>${ar(o.total)} درهم · ${esc(o.pay)}${o.notes?' · '+esc(o.notes):''}</small></div>
-    <select data-row="${o.row}" aria-label="حالة الطلب">${d.statuses.map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}</select></div>`).join(''):'<p style="margin:0;color:var(--soft)">لسه مفيش طلبات النهارده.</p>';
+  $('ord').innerHTML=d.orders.length?d.orders.map(o=>{
+    const paid=o.status==='اتدفع'||o.status==='اتسلم',x=o.status==='ملغي';
+    return `<div class="or${paid?' done':''}${x?' cx':''}" data-row="${o.row}">
+      <div class="who"><b>${esc(o.name)}</b><small>${esc(o.time)}${x?' · اتلغى':''}</small></div>
+      <div class="what">${esc(o.meal)}${o.size?' ('+esc(o.size)+')':''} × ${ar(o.qty)}${o.veg?'<br><small>الخضار: '+esc(o.veg)+'</small>':''}${o.notes?'<br><small>ملاحظات: '+esc(o.notes)+'</small>':''}</div>
+      <div class="money"><span class="amt">${ar(o.total)} درهم</span><span class="pay">${esc(o.pay)}</span></div>
+      <div class="acts">${paid?`<span class="ok">✓ تم استلام المبلغ</span><button class="undo" data-st="جديد">تراجع</button>`
+        :`<button class="paid" data-st="اتدفع">تم استلام المبلغ</button><button class="cancel" data-st="ملغي">إلغاء</button>`}</div></div>`;}).join(''):'<p style="margin:0;color:var(--soft)">لسه مفيش أوردرات النهارده.</p>';
 }
 $('toAdmin').addEventListener('click',()=>showAdmin(true));
 $('back').addEventListener('click',()=>{showAdmin(false);load();});
@@ -407,7 +434,12 @@ $('addBtn').addEventListener('click',()=>{
   if(!m.name.trim()||!(+m.price)){$('aerr').textContent='اكتب اسم الوجبة وسعرها';return;}
   call('adminAddMeal',[m],d=>{['nName','nPrice','nTotal','nDesc'].forEach(i=>$(i).value='');renderAdmin(d);});
 });
-$('ord').addEventListener('change',e=>{const s=e.target.closest('select');if(s)call('adminSetStatus',[s.dataset.row,s.value],renderAdmin);});
+$('ord').addEventListener('click',e=>{
+  const b=e.target.closest('[data-st]');if(!b)return;
+  if(b.dataset.st==='ملغي'&&b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='متأكد؟';setTimeout(()=>{b.dataset.sure='';b.textContent='إلغاء';},4000);return;}
+  b.disabled=true;b.textContent='...';
+  call('adminSetStatus',[b.closest('.or').dataset.row,b.dataset.st],renderAdmin);
+});
 $('dayBtn').addEventListener('click',()=>{
   const b=$('dayBtn');
   if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='متأكد؟ دوس تاني';setTimeout(()=>{b.dataset.sure='';b.textContent='ابدأ يوم جديد';},4000);return;}
