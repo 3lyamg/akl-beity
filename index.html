@@ -232,7 +232,6 @@ input[type=password]{font:600 20px Cairo,sans-serif;min-height:48px;border:2px s
     <div><span class="fl">العدد</span>
       <div class="qty"><button type="button" id="minus" aria-label="أقل">−</button><output id="qty">١</output><button type="button" id="plus" aria-label="أكتر">+</button></div></div>
     <div><label class="fl" for="cname">اسمك</label><input type="text" id="cname" autocomplete="name" placeholder="الاسم اللي هتستلم بيه"></div>
-    <div><label class="fl" for="cphone">رقم تليفونك</label><input type="tel" id="cphone" autocomplete="tel" inputmode="tel" dir="ltr" placeholder="05X XXX XXXX"></div>
     <div><label class="fl" for="notes">ملاحظات (اختياري)</label><textarea id="notes" placeholder="مثلًا: من غير بصل، أو هستلم الساعة ٢"></textarea></div>
     <fieldset><legend>الدفع</legend>
       <div class="opts">
@@ -307,7 +306,9 @@ function render(d){
   $('specials').innerHTML=sp.map(card).join('');
   prev=Object.fromEntries(d.items.map(m=>[m.id,m.left]));
   $('upd').textContent='آخر تحديث '+new Date().toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});
-  $('veg').innerHTML='<option value="">اختار نوع الخضار</option>'+d.veg.map(v=>`<option>${esc(v)}</option>`).join('');
+  // التحديث كل ٢٠ ثانية ميمسحش الخضار اللي العميل اختاره
+  const vegHtml='<option value="">اختار نوع الخضار</option>'+d.veg.map(v=>`<option>${esc(v)}</option>`).join('');
+  if($('veg').dataset.h!==vegHtml){const was=$('veg').value;$('veg').innerHTML=vegHtml;$('veg').dataset.h=vegHtml;if(d.veg.includes(was))$('veg').value=was;}
   $('iban').textContent=d.settings.iban.replace(/(.{4})/g,'$1 ').trim();
   $('acc').textContent=d.settings.account;
   if(cur){cur=d.items.find(m=>m.id===cur.id)||null;if(!cur)$('dlg').close();else update();}
@@ -335,7 +336,7 @@ function order(){
   const unit=big?cur.bigPrice:cur.price;
   return {two,size:k,sizeLabel:big?cur.big:cur.small,unit,total:unit*qty,
     pay:document.querySelector('input[name=pay]:checked').value,
-    veg:hasVeg(cur)?$('veg').value:'',name:$('cname').value.trim(),phone:phoneOf($('cphone').value),notes:$('notes').value.trim()};
+    veg:hasVeg(cur)?$('veg').value:'',name:$('cname').value.trim(),notes:$('notes').value.trim()};
 }
 // رقم التليفون: 05XXXXXXXX أو 5XXXXXXXX بيتحول لـ 9715XXXXXXXX
 function phoneOf(v){
@@ -344,7 +345,7 @@ function phoneOf(v){
   if(/^05\d{8}$/.test(d))d='971'+d.slice(1);else if(/^5\d{8}$/.test(d))d='971'+d;
   return d.length>=9&&d.length<=15?d:'';
 }
-try{const me=JSON.parse(localStorage.getItem('akl_me')||'{}');if(me.name)$('cname').value=me.name;if(me.phone)$('cphone').value=me.phone;}catch(_){}
+try{const me=JSON.parse(localStorage.getItem('akl_me')||'{}');if(me.name)$('cname').value=me.name;}catch(_){}
 let ref='';
 const newRef=()=>String(Date.now()).slice(-5);
 function message(o){
@@ -384,15 +385,15 @@ $('copy').addEventListener('click',async()=>{
 });
 $('send').addEventListener('click',e=>{
   const o=order();
-  const miss=!o.name?'اكتب اسمك الأول':!o.phone?'اكتب رقم تليفونك صح':hasVeg(cur)&&!o.veg?'اختار نوع الخضار الأول':qty>cur.left?'العدد ده مش متاح':'';
+  const miss=!o.name?'اكتب اسمك الأول':hasVeg(cur)&&!o.veg?'اختار نوع الخضار الأول':qty>cur.left?'العدد ده مش متاح':'';
   if(miss){e.preventDefault();$('err').textContent=miss;return;}
   // نسجّل الطلب الأول وبعدين نفتح الواتساب، عشان الصفحة بتتقفل لما الواتساب يفتح
   e.preventDefault();
   const a=$('send');if(a.dataset.busy)return;
   a.dataset.busy='1';const label=a.textContent;a.textContent='لحظة، بنسجّل طلبك...';
   const link=a.href,m=cur;
-  const payload={ref,id:m.id,size:o.size,veg:o.veg,qty,name:o.name,phone:o.phone,notes:o.notes,pay:o.pay};
-  try{localStorage.setItem('akl_me',JSON.stringify({name:o.name,phone:$('cphone').value.trim()}));}catch(_){}
+  const payload={ref,id:m.id,size:o.size,veg:o.veg,qty,name:o.name,notes:o.notes,pay:o.pay};
+  try{localStorage.setItem('akl_me',JSON.stringify({name:o.name}));}catch(_){}
   const go=()=>{a.dataset.busy='';a.textContent=label;$('dlg').close();$('notes').value='';ref='';if(gas)window.open(link,'_top');else location.href=link;};
   const timer=new Promise(ok=>setTimeout(()=>ok('slow'),8000));
   Promise.race([rpc('placeOrder',payload),timer]).then(r=>{
