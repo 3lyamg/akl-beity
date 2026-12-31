@@ -307,8 +307,15 @@ const API='https://script.google.com/macros/s/AKfycby0pukCGP6G0WXko-elOf8opgYS9j
 const gas=!!(window.google&&google.script&&google.script.run);
 function rpc(fn,...args){
   if(gas)return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...args));
-  return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args})})
-    .then(r=>r.json()).then(d=>{if(d.error)throw new Error(d.error);return d.result;});
+  // جوجل ساعات بيفشل أو يعلّق، فبنجرّب تاني. الطلب نفسه السيرفر بيسجّله مرة واحدة بس
+  const again={getMenu:2,getPhotos:2,getAdmin:2,placeOrder:2}[fn]||0;
+  const go=n=>send(fn,args,again?12000:0).catch(e=>{if(e.app||n<=0)throw e;return new Promise(r=>setTimeout(r,600)).then(()=>go(n-1));});
+  return go(again);
+}
+function send(fn,args,ms){
+  const c=new AbortController(),t=ms?setTimeout(()=>c.abort(),ms):0;
+  return fetch(API,{method:'POST',signal:c.signal,keepalive:fn==='placeOrder',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args})})
+    .then(r=>r.json()).then(d=>{if(d.error)throw Object.assign(new Error(d.error),{app:true});return d.result;}).finally(()=>clearTimeout(t));
 }
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ar=n=>Number(n).toLocaleString('ar-EG');
@@ -356,8 +363,10 @@ function render(d){
   $('acc').textContent=d.settings.account;
   if(cur){cur=d.items.find(m=>m.id===cur.id)||null;if(!cur)$('dlg').close();else update();}
 }
+let loading=false;
 function load(){
-  rpc('getMenu').then(render).catch(()=>{$('upd').textContent='مش قادر يحدّث، هيحاول تاني';});
+  if(loading)return;loading=true;
+  rpc('getMenu').then(render).catch(()=>{$('upd').textContent='مش قادر يحدّث، هيحاول تاني';}).finally(()=>{loading=false;});
 }
 
 function openOrder(id){
@@ -390,7 +399,7 @@ function phoneOf(v){
 }
 try{const me=JSON.parse(localStorage.getItem('akl_me')||'{}');if(me.name)$('cname').value=me.name;}catch(_){}
 let ref='';
-const newRef=()=>String(Date.now()).slice(-5);
+const newRef=()=>'A'+(Date.now().toString(36).slice(-6)+Math.random().toString(36).slice(2,6)).toUpperCase();
 function message(o){
   const L=[`الاسم: ${o.name}`,`الوجبة: ${cur.name}${o.sizeLabel?` (${o.sizeLabel})`:''} × ${qty}`];
   if(o.veg)L.push(`الخضار: ${o.veg}`);
