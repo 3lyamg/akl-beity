@@ -160,7 +160,29 @@ input[type=password]{font:600 20px Cairo,sans-serif;min-height:48px;border:2px s
 .or.done .what small,.or.done small{color:#1d4d2e}
 .or .ok{flex:1;display:flex;align-items:center;gap:6px;color:#0b4f27;font-weight:800;font-size:17px}
 .or .undo{background:none;border:0;color:#1d4d2e;text-decoration:underline;font:600 13px Cairo,sans-serif;cursor:pointer}
+.or .acts{flex-wrap:wrap}
+.or .paid,.or .rdy{flex:1 1 130px;min-height:48px;padding:4px 8px}
+.or .rdy{border:3px solid var(--line);border-radius:12px;background:#ffd21f;color:var(--ink);font:700 16px Cairo,sans-serif}
+.or .rdy.sent{background:#fff7dc;border-width:2px;font-size:14px}
+.or .ok{flex:1 1 130px}
+.or .prt{min-height:46px;border:2px solid var(--line);border-radius:12px;background:#fff;font:600 14px Cairo,sans-serif;padding:0 14px}
 .or.cx .acts{display:none}
+.auto{display:flex;gap:10px;align-items:center;font-weight:700;background:var(--chip);border-radius:12px;padding:10px 12px;cursor:pointer}
+.auto input{flex:none}.auto small{display:block;font-weight:400;color:var(--soft)}
+#rc{display:none}
+@page{margin:0}
+@media print{
+html,body{background:#fff!important;color:#000!important}
+body>*:not(#rc){display:none!important}
+#rc{display:block;font:600 15px/1.5 Cairo,Tahoma,sans-serif}
+.rc{width:100%;max-width:76mm;padding:3mm 4mm 8mm;margin:0;break-after:page;break-inside:avoid}
+.rc:last-child{break-after:auto}
+.rc h4{font:400 26px/1.1 Lalezar,Cairo,sans-serif;text-align:center;margin:0}
+.rc p{margin:0}.rc .c{text-align:center}
+.rc .big{font-size:21px;font-weight:800;line-height:1.35}
+.rc hr{border:0;border-top:2px dashed #000;margin:2.5mm 0}
+.rc .t{display:flex;justify-content:space-between;font-size:20px;font-weight:800}
+}
 .veg{display:grid;gap:8px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
 .veg .tl{border-radius:14px;padding:8px 4px 6px;text-align:center;font-weight:700;font-size:14px;line-height:1.3;color:var(--ink)}
@@ -238,6 +260,7 @@ input[type=password]{font:600 20px Cairo,sans-serif;min-height:48px;border:2px s
     <div class="box">
       <h3>الأوردرات</h3>
       <p style="margin:0 0 10px;color:var(--soft)">لما العميل يدفع دوس على الزرار الأخضر، ساعتها بس الفلوس بتتحسب فوق.</p>
+      <label class="auto"><input type="checkbox" id="autoP"><span>اطبع كل أوردر جديد لوحده على الجهاز ده<small>علّمها على الجهاز الموصول بالطابعة بس، وسيب الصفحة دي مفتوحة عليه.</small></span></label>
       <div class="ord" id="ord"></div>
     </div>
     <div class="box">
@@ -278,6 +301,7 @@ input[type=password]{font:600 20px Cairo,sans-serif;min-height:48px;border:2px s
   </form>
 </dialog>
 <div class="toast" id="toast" hidden></div>
+<div id="rc"></div>
 
 <script>
 {
@@ -329,7 +353,7 @@ function rpc(fn,...args){
 }
 function send(fn,args,ms){
   const c=new AbortController(),t=ms?setTimeout(()=>c.abort(),ms):0;
-  return fetch(API,{method:'POST',signal:c.signal,keepalive:fn==='placeOrder',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args})})
+  return fetch(API,{method:'POST',signal:c.signal,keepalive:fn==='placeOrder'||fn==='adminSetReady',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args})})
     .then(r=>r.json()).then(d=>{if(d.error)throw Object.assign(new Error(d.error),{app:true});return d.result;}).finally(()=>clearTimeout(t));
 }
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -497,8 +521,41 @@ function lists(d){
     <div class="lf">${v.left===null?'<small>من غير حد</small>':v.left===0?'<small>خلص</small>':ar(v.left)+'<small>فاضل</small>'}</div>
     <label>العدد<input type="number" min="0" max="9999" inputmode="numeric" value="${v.total===null?'':v.total}"></label></div>`).join('');
 }
+// ───── ورقة الأوردر ─────
+function printOrders(list){
+  if(!list.length)return;
+  $('rc').innerHTML=list.map(o=>{
+    const it=adm.items.find(i=>i.name===o.meal),withs=it?it.desc.split('+').map(s=>s.trim()).filter(s=>s&&!(o.veg&&/خضار/.test(s))).join(' + '):'';
+    const paid=o.status==='اتدفع'||o.status==='اتسلم';
+    return `<div class="rc"><h4>أكل بيتي</h4><p class="c">${esc(adm.day||new Date().toLocaleDateString('ar-EG'))} · الساعة ${esc(o.time)}</p><hr>
+      <p class="big">${esc(o.name)}</p>${o.phone?`<p dir="ltr" style="text-align:right">+${esc(o.phone)}</p>`:''}<hr>
+      <p class="big">${ar(o.qty)} × ${esc(o.meal)}</p>${o.size?`<p>الحجم: ${esc(o.size)}</p>`:''}${o.veg?`<p class="big">الخضار: ${esc(o.veg)}</p>`:''}${withs?`<p>مع: ${esc(withs)}</p>`:''}
+      ${o.notes?`<hr><p class="big">ملاحظات: ${esc(o.notes)}</p>`:''}<hr>
+      <p class="t"><span>الحساب</span><span>${ar(o.total)} درهم</span></p><p>${esc(o.pay)}${paid?' · مدفوع':' · لسه متدفعش'}</p></div>`;}).join('');
+  window.print();
+}
+let auto=false,done=[];
+try{auto=localStorage.getItem('akl_auto')==='1';done=JSON.parse(localStorage.getItem('akl_done')||'[]');}catch(_){}
+$('autoP').checked=auto;
+const pkey=o=>o.no+'|'+o.row+'|'+o.time;
+const mark=l=>{done=done.concat(l.map(pkey)).slice(-400);try{localStorage.setItem('akl_done',JSON.stringify(done));}catch(_){}};
+$('autoP').addEventListener('change',e=>{
+  auto=e.target.checked;try{localStorage.setItem('akl_auto',auto?'1':'0');}catch(_){}
+  if(auto&&adm)mark(adm.orders);
+  toast(auto?'تمام، أي أوردر جديد من دلوقتي هيتطبع لوحده.':'الطباعة التلقائية اتقفلت.');
+});
+function autoPrint(d){
+  if(!auto)return;
+  // بيتعلّم إنه اتطبع الأول، عشان ميتطبعش مرتين
+  const n=d.orders.filter(o=>o.status!=='ملغي'&&!done.includes(pkey(o))).reverse();
+  if(n.length){mark(n);setTimeout(()=>printOrders(n),50);}
+}
+function readyMsg(o){
+  const paid=o.status==='اتدفع'||o.status==='اتسلم';
+  return `أهلًا ${o.name}، الأوردر بتاعك جاهز ✅\n${o.meal}${o.size?` (${o.size})`:''} × ${o.qty}${!paid&&!/تحويل/.test(o.pay)?`\nالحساب: ${o.total} درهم كاش`:''}\nتقدر تيجي تستلمه من المطبخ دلوقتي.`;
+}
 function renderAdmin(d){
-  adm=d;$('aerr').textContent='';
+  adm=d;autoPrint(d);$('aerr').textContent='';
   $('money').textContent=ar(d.money);$('wait').textContent=d.waiting?`ولسه مستني ${ar(d.waiting)} درهم`:'';$('cnt').textContent=ar(d.count);$('cash').textContent=ar(d.cash);$('bank').textContent=ar(d.bank);
   const inp=()=>[...document.querySelectorAll('#alist input,#vlist input')].map(i=>[i.closest('[data-id],[data-name]'),i]).map(([r,i])=>[(r.dataset.id||r.dataset.name)+i.type,i]);
   const typing=document.activeElement&&document.activeElement.matches('#alist input[type=number],#vlist input');
@@ -514,8 +571,9 @@ function renderAdmin(d){
       ${o.phone?`<div class="tel"><span dir="ltr">+${esc(o.phone)}</span><a href="tel:+${esc(o.phone)}">📞 اتصال</a><a class="wa" href="https://wa.me/${esc(o.phone)}" target="_blank" rel="noopener">واتساب</a></div>`:''}
       <div class="what">${esc(o.meal)}${o.size?' ('+esc(o.size)+')':''} × ${ar(o.qty)}${o.veg?'<br><small>الخضار: '+esc(o.veg)+'</small>':''}${o.notes?'<br><small>ملاحظات: '+esc(o.notes)+'</small>':''}</div>
       <div class="money"><span class="amt">${ar(o.total)} درهم</span><span class="pay">${esc(o.pay)}</span></div>
-      <div class="acts">${paid?`<span class="ok">✓ تم استلام المبلغ</span><button class="undo" data-st="جديد">تراجع</button>`
-        :`<button class="paid" data-st="اتدفع">تم استلام المبلغ</button><button class="cancel" data-st="ملغي">إلغاء</button>`}</div></div>`;}).join(''):'<p style="margin:0;color:var(--soft)">لسه مفيش أوردرات النهارده.</p>';
+      <div class="acts">${paid?`<span class="ok">✓ تم استلام المبلغ</span>`:`<button class="paid" data-st="اتدفع">تم استلام المبلغ</button>`}
+        <a class="btn rdy${o.ready?' sent':''}" data-ready target="_blank" rel="noopener" href="https://wa.me/${esc(o.phone)}?text=${encodeURIComponent(readyMsg(o))}">${o.ready?'✓ جاهز · ابعت تاني':'الأوردر جاهز'}</a>
+        <button class="prt" data-print>اطبع</button>${paid?`<button class="undo" data-st="جديد">تراجع</button>`:`<button class="cancel" data-st="ملغي">إلغاء</button>`}</div></div>`;}).join(''):'<p style="margin:0;color:var(--soft)">لسه مفيش أوردرات النهارده.</p>';
 }
 $('toAdmin').addEventListener('click',()=>showAdmin(true));
 $('back').addEventListener('click',()=>{showAdmin(false);load();});
@@ -534,6 +592,12 @@ $('addBtn').addEventListener('click',()=>{
   call('adminAddMeal',[m],d=>{['nName','nPrice','nTotal','nDesc'].forEach(i=>$(i).value='');renderAdmin(d);});
 });
 $('ord').addEventListener('click',e=>{
+  const row=(e.target.closest('.or')||{dataset:{}}).dataset.row,od=adm&&adm.orders.find(o=>String(o.row)===row);
+  if(od&&e.target.closest('[data-print]')){mark([od]);printOrders([od]);return;}
+  if(od&&e.target.closest('[data-ready]')){
+    if(!od.phone)toast('اختار شات '+od.name+' من الواتساب وابعت.');
+    call('adminSetReady',[row],renderAdmin);return;
+  }
   const b=e.target.closest('[data-st]');if(!b)return;
   if(b.dataset.st==='ملغي'&&b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='متأكد؟';setTimeout(()=>{b.dataset.sure='';b.textContent='إلغاء';},4000);return;}
   b.disabled=true;b.textContent='...';
@@ -544,7 +608,7 @@ $('dayBtn').addEventListener('click',()=>{
   if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='متأكد؟ دوس تاني';setTimeout(()=>{b.dataset.sure='';b.textContent='ابدأ يوم جديد';},4000);return;}
   b.dataset.sure='';b.textContent='ابدأ يوم جديد';call('adminNewDay',[],renderAdmin);
 });
-setInterval(()=>{if(!$('admin').hidden&&!$('dash').hidden&&!document.hidden)call('getAdmin',[],renderAdmin);},30000);
+setInterval(()=>{if(!$('admin').hidden&&!$('dash').hidden&&(auto||!document.hidden))call('getAdmin',[],renderAdmin);},15000);
 if(gas&&google.script.url)google.script.url.getLocation(l=>{if(l.parameter&&l.parameter.admin)showAdmin(true);});
 else if(new URLSearchParams(location.search).has('admin'))showAdmin(true);
 
