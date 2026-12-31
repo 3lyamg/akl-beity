@@ -184,6 +184,7 @@ body>*:not(#rc){display:none!important}
 .rc .t{display:flex;justify-content:space-between;font-size:20px;font-weight:800}
 }
 .veg{display:grid;gap:8px}
+.with{margin:0;font-size:16px;font-weight:700}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
 .veg .tl{border-radius:14px;padding:8px 4px 6px;text-align:center;font-weight:700;font-size:14px;line-height:1.3;color:var(--ink)}
 .tl svg{display:block;width:56px;height:56px;margin:0 auto 4px}
@@ -376,7 +377,7 @@ function card(m){
   const mine=parts.filter(s=>!(hasVeg(m)&&/خضار/.test(s))),withs=mine.filter(sideOf),rest=mine.filter(s=>!sideOf(s));
   return `<article class="meal${m.fixed?'':' sp'}${cls(m)}">${iconOf(m)}<h3>${esc(m.name)}</h3>
     ${rest.length?`<p class="ds">${esc(rest.join(' + '))}</p>`:''}
-    ${withs.length||hasVeg(m)?`<div class="veg">${withs.length?`<b>معاها:</b><div class="tiles">${withs.map(s=>tile(s)).join('')}</div>`:''}${hasVeg(m)?`<b>الخضار (اختار واحد):</b><div class="tiles">${data.veg.map(v=>tile(v,isOut(v))).join('')}</div>`:''}</div>`:''}
+    ${withs.length||hasVeg(m)?`<div class="veg">${withs.length?`<p class="with"><b>معاها:</b> ${esc(withs.join(' + '))}</p>`:''}${hasVeg(m)?`<b>الخضار (اختار واحد):</b><div class="tiles">${data.veg.map(v=>tile(v,isOut(v))).join('')}</div>`:''}</div>`:''}
     <div class="price">${prices}</div>
     <div class="num${bump}">${ar(m.left)}<small>من ${ar(m.total)}</small></div>
     <div class="bar"><i style="width:${pct}%;background:${colors[m.id]||'#c8261a'}"></i></div>
